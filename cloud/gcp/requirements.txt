@@ -1,0 +1,21 @@
+# GCP Cloud Integration Requirements
+
+# Google Cloud SDKs
+google-cloud-artifact-registry>=1.13.0
+google-cloud-sql-connector>=1.4.0
+google-cloud-storage>=2.10.0
+google-auth>=2.18.0
+
+# Database
+cloud-sql-python-connector>=1.4.0  # Cloud SQL
+psycopg2-binary>=2.9.0  # PostgreSQL
+mysql-connector-python>=8.0.0  # MySQL
+
+# Utilities
+python-dotenv>=0.19.0
+pyyaml>=6.0
+requests>=2.28.0
+
+# Logging and Monitoring
+python-json-logger>=2.0.0
+

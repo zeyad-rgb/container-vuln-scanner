@@ -1,0 +1,278 @@
+# ArgoCD Helm Chart Values
+# For production deployments using Helm
+
+global:
+  imagePullPolicy: IfNotPresent
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    fsGroup: 999
+
+configs:
+  params:
+    application.instanceLabelKey: argocd.argoproj.io/instance
+    server.insecure: false
+    server.disable.auth: false
+    timeout.reconciliation: 180s
+    
+  secret:
+    createSecret: true
+    argocdServerAdminPassword: "$2a$10$REDACTED" # bcrypt hash
+    
+  cm:
+    url: https://argocd.example.com
+    application.instanceLabelKey: argocd.argoproj.io/instance
+    repositories: |
+      - url: https://github.com/YOUR_USERNAME/container-vuln-scanner.git
+        name: container-vuln-scanner
+        type: git
+        username: YOUR_USERNAME
+        password: $ENCRYPTED_TOKEN
+
+server:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 75
+    targetMemoryUtilizationPercentage: 80
+    
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+      
+  service:
+    type: LoadBalancer
+    # or use: type: ClusterIP with Ingress
+    
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hostname: argocd.example.com
+    tls: true
+    certificateSecret:
+      enabled: true
+      name: argocd-server-tls
+      
+  certificate:
+    enabled: true
+    domain: argocd.example.com
+    issuer:
+      name: letsencrypt-prod
+      kind: ClusterIssuer
+      
+  extraArgs:
+    - --insecure
+    
+  rbacConfig:
+    policy.default: role:readonly
+    policy.csv: |
+      p, role:scanner-admin, applications, create, scanner-project/*, allow
+      p, role:scanner-admin, applications, delete, scanner-project/*, allow
+      p, role:scanner-admin, applications, get, scanner-project/*, allow
+      p, role:scanner-admin, applications, list, scanner-project/*, allow
+      p, role:scanner-admin, applications, update, scanner-project/*, allow
+      p, role:scanner-admin, applications, sync, scanner-project/*, allow
+      p, role:scanner-admin, repositories, *, *, allow
+      p, role:scanner-developer, applications, get, scanner-project/*, allow
+      p, role:scanner-developer, applications, sync, scanner-project/*, allow
+      p, role:scanner-viewer, applications, get, scanner-project/*, allow
+      g, github:container-vuln-scanner-team:admin, role:scanner-admin
+      g, github:container-vuln-scanner-team:developers, role:scanner-developer
+
+repoServer:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 75
+    
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      cpu: 200m
+      memory: 512Mi
+      
+  volumes:
+    - name: custom-tools
+      emptyDir: {}
+      
+  volumeMounts:
+    - name: custom-tools
+      mountPath: /custom-tools
+      
+  env:
+    - name: HELM_CACHE_HOME
+      value: /tmp
+    - name: HELM_CONFIG_HOME
+      value: /tmp
+      
+  initContainers:
+    - name: download-tools
+      image: alpine:latest
+      command: [sh, -c]
+      args:
+        - >
+          apk add --no-cache curl &&
+          curl -L https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.0.0/kustomize_v5.0.0_linux_amd64.tar.gz |
+          tar xz -C /custom-tools/
+
+applicationController:
+  replicas: 2
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+      
+  logLevel: info
+  
+  metrics:
+    enabled: true
+    port: 8085
+    rules:
+      enabled: true
+      spec:
+        - interval: 30s
+          scrapeTimeout: 10s
+
+dex:
+  enabled: true
+  
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+      
+  config:
+    issuer: https://argocd.example.com/dex
+    connectors:
+      - type: github
+        id: github
+        name: GitHub
+        config:
+          clientID: $GITHUB_CLIENT_ID
+          clientSecret: $GITHUB_CLIENT_SECRET
+          orgs:
+            - name: YOUR_ORG
+              teams:
+                - container-vuln-scanner-team
+
+redis:
+  enabled: true
+  
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+      
+  persistence:
+    enabled: true
+    size: 10Gi
+    
+  auth:
+    enabled: true
+    password: $REDIS_PASSWORD
+
+notifications:
+  enabled: true
+  
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+      
+  argocdUrl: https://argocd.example.com
+  
+  notifiers:
+    service.slack: |
+      token: $SLACK_TOKEN
+    service.github: |
+      appID: $GITHUB_APP_ID
+      installationID: $GITHUB_INSTALLATION_ID
+      clientSecret: $GITHUB_CLIENT_SECRET
+      
+  triggers:
+    - on-health-degraded
+    - on-sync-failed
+    - on-deployed
+
+metrics:
+  enabled: true
+  
+  server:
+    enabled: true
+    port: 8083
+    
+  repoServer:
+    enabled: true
+    port: 8085
+    
+  controller:
+    enabled: true
+    port: 8085
+    
+  prometheus:
+    enabled: true
+    namespace: monitoring
+    serviceMonitor:
+      enabled: true
+      interval: 30s
+
+serviceAccount:
+  create: true
+  name: argocd
+
+rbac:
+  create: true
+  
+pdb:
+  minAvailable: 1
+
+podDisruptionBudget:
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  
+podSecurityPolicy:
+  enabled: false
+
+nodeSelector: {}
+  # kubernetes.io/arch: amd64
+  # kubernetes.io/os: linux
+
+tolerations: []
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - argocd-server
+                  - argocd-application-controller
+                  - argocd-repo-server
+          topologyKey: kubernetes.io/hostname

@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanner-api
+  namespace: scanner
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: scanner-api
+  template:
+    metadata:
+      labels:
+        app: scanner-api
+    spec:
+      containers:
+        - name: scanner-api
+          image: gcr.io/<PROJECT_ID>/scanner-api:latest
+          imagePullPolicy: Always
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: url
+            - name: GCS_BUCKET
+              value: container-scanner-results
+            - name: GOOGLE_CLOUD_PROJECT
+              value: <PROJECT_ID>
+            - name: VERTEX_AI_ENABLED
+              value: "true"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scanner-api
+  namespace: scanner
+spec:
+  type: LoadBalancer
+  selector:
+    app: scanner-api
+  ports:
+    - port: 80
+      targetPort: 8000
+

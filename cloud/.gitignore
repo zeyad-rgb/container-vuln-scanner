@@ -1,0 +1,9 @@
+# Cloud-specific ignores
+*.tfstate
+*.tfstate.backup
+.terraform/
+*.pem
+*.key
+credentials.json
+service-account-key.json
+

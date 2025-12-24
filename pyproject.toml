@@ -1,0 +1,11 @@
+[tool.pyright]
+venvPath = "."
+venv = "api/venv"
+pythonVersion = "3.10"
+typeCheckingMode = "basic"
+reportMissingImports = false
+
+[tool.pylint]
+[MESSAGES CONTROL]
+disable = ["import-error", "no-member"]
+

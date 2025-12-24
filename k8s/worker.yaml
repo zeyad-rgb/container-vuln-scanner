@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanner-worker
+  namespace: scanner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scanner-worker
+  template:
+    metadata:
+      labels:
+        app: scanner-worker
+    spec:
+      containers:
+        - name: scanner-worker
+          image: scanner-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DATABASE_URL
+              value: postgresql://postgres:pass123@postgres:5432/scanner
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: docker-sock
+              mountPath: /var/run/docker.sock
+      volumes:
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scanner-worker
+  namespace: scanner
+spec:
+  selector:
+    app: scanner-worker
+  ports:
+    - port: 8080
+      targetPort: 8080
+

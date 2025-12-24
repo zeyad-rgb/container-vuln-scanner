@@ -1,0 +1,161 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+  namespace: argocd
+data:
+  # Application controller configuration
+  application.instanceLabelKey: argocd.argoproj.io/instance
+  
+  # Sync timeout
+  timeout.reconciliation: "180s"
+  
+  # Server configuration
+  server.insecure: "false"
+  server.disable.auth: "false"
+  
+  # Repository server configuration
+  reposerver.parallelism.limit: "10"
+  
+  # Project configuration
+  server.x.frame.options: "DENY"
+  
+  # Enable webhook
+  server.webhook.github.secret: $github-webhook-secret
+  
+  # TLS configuration
+  server.tls.minversion: "1.2"
+  
+  # Resource tracking
+  application.resourceTrackingMethod: annotation
+  
+  # Diff calculation
+  diff.server.side: "true"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  # General ArgoCD settings
+  application.instanceLabelKey: argocd.argoproj.io/instance
+  
+  # OIDC Configuration (Optional)
+  # oidc.config: |
+  #   name: Okta
+  #   issuer: https://YOUR_DOMAIN.okta.com
+  #   clientID: $oidc-client-id
+  #   clientSecret: $oidc-client-secret
+  #   requestedScopes:
+  #   - openid
+  #   - profile
+  #   - email
+  
+  # Repository configuration
+  repositories: |
+    - url: https://github.com/YOUR_USERNAME/container-vuln-scanner.git
+      name: container-vuln-scanner
+      type: git
+      username: YOUR_USERNAME
+      password: $git-password
+  
+  # URL configuration
+  url: https://argocd.example.com
+  
+  # Help text
+  help.chatops.enabled: "true"
+  help.chatops.webhook.github.secret: $github-webhook-secret
+  
+  # Log level
+  log.level: info
+  
+  # Webhook configuration
+  webhook.github.secret: $github-webhook-secret
+  webhook.gitlab.secret: $gitlab-webhook-secret
+  webhook.bitbucket.uuid: $bitbucket-webhook-uuid
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argocd-secret
+  namespace: argocd
+type: Opaque
+stringData:
+  # This secret contains ArgoCD server passwords and tokens
+  # DO NOT commit this to Git - use external secret management
+  
+  # Initial admin password (base64 encoded)
+  # Generate with: bcrypt hash of password
+  admin.password: $admin-password-hash
+  
+  # Server TLS certificate (optional)
+  # server.crt: |
+  #   -----BEGIN CERTIFICATE-----
+  #   ...
+  #   -----END CERTIFICATE-----
+  
+  # Server TLS key (optional)
+  # server.key: |
+  #   -----BEGIN RSA PRIVATE KEY-----
+  #   ...
+  #   -----END RSA PRIVATE KEY-----
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-ssh-known-hosts-cm
+  namespace: argocd
+data:
+  ssh_known_hosts: |
+    github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQwcKllnvoljL7K8wlGjVxIW8cqWC8SK3qwpOKh4Q3vHGhfjVIW8KwVAptX7RhzjxkoquJ+Deake33GA=
+    gitlab.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFSMzNOWnMvdzllPOT7F2hUAMU2qRJQvxMw8dm4= 
+    bitbucket.org ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEAq2A7hRvkWZr68vGiU+7f2OMdtqsr2aab/bRSsrodvBftsccih6WcWhnpHUIWaKksmKLspdA8rVgLj5cAqIJF2rqnt8+cRc05OkWChryUthleBqqwpGkF8DPtfSmFDiBrwJoUccnxwljgovVJwNi34AWwj4sMbBPUnCVj/x6gnPGVEIJIuxs1Xo7UgntQSOfgrWlVqMer22dDSewvP8XypNDvjYNby6vw/Pb0iETQIXtPuLvonda5+76wsKXuJ+N7cc5dkeJMbnX70GBR2FSstLMkIJBYa+/5+O2XwFxjq1H8FIYj8LjxAETtiGPMWtLyxbxx4q60E=
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argocd-github-webhook-secret
+  namespace: argocd
+type: Opaque
+stringData:
+  # GitHub webhook secret (for signature verification)
+  webhook-secret: $github-webhook-secret
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argocd-gitlab-webhook-secret
+  namespace: argocd
+type: Opaque
+stringData:
+  # GitLab webhook secret
+  webhook-secret: $gitlab-webhook-secret
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argocd-slack-webhook
+  namespace: argocd
+type: Opaque
+stringData:
+  # Slack webhook URL for notifications
+  webhook-url: $slack-webhook-url
+  token: $slack-token
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argocd-oidc-secret
+  namespace: argocd
+type: Opaque
+stringData:
+  # OIDC client secret (if using OIDC)
+  client-secret: $oidc-client-secret

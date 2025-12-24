@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanner-api
+  namespace: scanner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scanner-api
+  template:
+    metadata:
+      labels:
+        app: scanner-api
+    spec:
+      containers:
+        - name: scanner-api
+          image: scanner-api:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DATABASE_URL
+              value: postgresql://postgres:pass123@postgres:5432/scanner
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scanner-api
+  namespace: scanner
+spec:
+  type: ClusterIP
+  selector:
+    app: scanner-api
+  ports:
+    - port: 8000
+      targetPort: 8000

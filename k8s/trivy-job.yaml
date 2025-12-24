@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trivy-scan-{{SCAN_ID}}
+  namespace: scanner
+spec:
+  template:
+    spec:
+      containers:
+        - name: trivy
+          image: aquasec/trivy:latest
+          command:
+            - trivy
+            - image
+            - --format
+            - json
+            - --output
+            - /tmp/result.json
+            - {{IMAGE_NAME}}
+          volumeMounts:
+            - name: result
+              mountPath: /tmp
+      volumes:
+        - name: result
+          emptyDir: {}
+      restartPolicy: Never
+  backoffLimit: 3
+

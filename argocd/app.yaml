@@ -1,0 +1,53 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: container-vuln-scanner
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: container-vuln-scanner
+    app.kubernetes.io/instance: container-vuln-scanner
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/YOUR_USERNAME/container-vuln-scanner.git
+    targetRevision: main
+    path: k8s
+    plugin:
+      name: kustomize
+    kustomize:
+      version: v5.0.0
+      commonLabels:
+        app: container-vuln-scanner
+        managed-by: argocd
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: scanner
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+  revisionHistoryLimit: 10
+  info:
+    - name: Documentation
+      value: https://github.com/YOUR_USERNAME/container-vuln-scanner/blob/main/README.md
+    - name: Issues
+      value: https://github.com/YOUR_USERNAME/container-vuln-scanner/issues

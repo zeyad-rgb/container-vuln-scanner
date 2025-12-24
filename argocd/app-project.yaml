@@ -1,0 +1,80 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: scanner-project
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: scanner-project
+    app.kubernetes.io/managed-by: argocd
+spec:
+  description: Container Vulnerability Scanner GitOps Project
+  sourceRepos:
+    - 'https://github.com/YOUR_USERNAME/container-vuln-scanner.git'
+    - 'https://github.com/*'
+  destinations:
+    - namespace: scanner
+      server: https://kubernetes.default.svc
+      name: in-cluster
+    - namespace: argocd
+      server: https://kubernetes.default.svc
+      name: argocd
+    - namespace: '*'
+      server: https://kubernetes.default.svc
+      name: any-namespace
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+  namespaceResourceWhitelist:
+    - group: ''
+      kind: ResourceQuota
+    - group: ''
+      kind: LimitRange
+    - group: ''
+      kind: '*'
+    - group: apps
+      kind: '*'
+    - group: batch
+      kind: '*'
+    - group: networking.k8s.io
+      kind: '*'
+    - group: policy
+      kind: '*'
+    - group: rbac.authorization.k8s.io
+      kind: '*'
+    - group: v1
+      kind: '*'
+    - group: storage.k8s.io
+      kind: '*'
+  orphanedResources:
+    warn: true
+    ignore:
+      - group: ''
+        kind: ConfigMap
+        name: kube-root-ca.crt
+  roles:
+    - name: developers
+      policies:
+        - p, proj:scanner-project:developers, applications, get, scanner-project/*, allow
+        - p, proj:scanner-project:developers, applications, sync, scanner-project/*, allow
+      groups:
+        - 'github:container-vuln-scanner-team'
+    - name: admins
+      policies:
+        - p, proj:scanner-project:admins, applications, *, scanner-project/*, allow
+        - p, proj:scanner-project:admins, repositories, *, *, allow
+  signatureKeys:
+    - keyID: ABCD1234
+  clusterResourceBlacklist:
+    - group: ''
+      kind: ResourceQuota
+    - group: ''
+      kind: LimitRange
+  syncWindows:
+    - kind: allow
+      schedule: '0 22 * * *'
+      duration: 1h
+      applications:
+        - '*'
+      manualSync: true
